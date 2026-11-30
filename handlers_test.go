@@ -357,6 +357,70 @@ func TestHandleRowsGrouped(t *testing.T) {
 	}
 }
 
+func TestHandleExport(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+		want   string
+	}{
+		{
+			name:   "without parameters every row in CSV order",
+			target: "/export",
+			want:   "repo,rama,image\napp,master,alpine:3.20\nweb,master,nginx:1.27\napp,develop,alpine:3.20\n",
+		},
+		{
+			name:   "filtered",
+			target: "/export?rama=master",
+			want:   "repo,rama,image\napp,master,alpine:3.20\nweb,master,nginx:1.27\n",
+		},
+		{
+			name:   "sorted",
+			target: "/export?sort=repo&dir=desc",
+			want:   "repo,rama,image\nweb,master,nginx:1.27\napp,master,alpine:3.20\napp,develop,alpine:3.20\n",
+		},
+		{
+			name:   "grouped and sorted, like /rows",
+			target: "/export?group=on&sort=repo",
+			want:   "repo,rama,image\napp,\"develop, master\",alpine:3.20\nweb,master,nginx:1.27\n",
+		},
+		{
+			name:   "no matches writes only the header",
+			target: "/export?q=nothing-matches",
+			want:   "repo,rama,image\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := serve(t, newGroupedTestTable(), http.MethodGet, tt.target)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+			}
+			if got := rec.Header().Get("Content-Type"); got != "text/csv; charset=utf-8" {
+				t.Errorf("Content-Type = %q, want text/csv; charset=utf-8", got)
+			}
+			if got := rec.Header().Get("Content-Disposition"); got != `attachment; filename="fromscope.csv"` {
+				t.Errorf("Content-Disposition = %q, want an attachment named fromscope.csv", got)
+			}
+			if got := rec.Body.String(); got != tt.want {
+				t.Errorf("body = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestHandleExportDoesNotEscapeHTML checks that the CSV holds the raw
+// cell values: HTML escaping is only for the page.
+func TestHandleExportDoesNotEscapeHTML(t *testing.T) {
+	rec := serve(t, newTestTable(), http.MethodGet, "/export?repo=web")
+
+	want := "repo,rama,image\nweb,develop,<script>alert(1)</script>\n"
+	if got := rec.Body.String(); got != want {
+		t.Errorf("body = %q, want %q", got, want)
+	}
+}
+
 func TestFilterFromQuery(t *testing.T) {
 	columns := []string{"repo", "rama", "image"}
 
@@ -488,6 +552,8 @@ func TestRoutes(t *testing.T) {
 		{http.MethodGet, "/rows", http.StatusOK},
 		{http.MethodPost, "/rows", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/rows/", http.StatusNotFound},
+		{http.MethodGet, "/export", http.StatusOK},
+		{http.MethodPost, "/export", http.StatusMethodNotAllowed},
 		{http.MethodGet, "/static/htmx.min.js", http.StatusOK},
 		{http.MethodGet, "/static/app.css", http.StatusOK},
 		{http.MethodGet, "/static/missing.js", http.StatusNotFound},

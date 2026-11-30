@@ -49,6 +49,7 @@ func (s *server) routes() http.Handler {
 
 	router.HandleFunc("GET /{$}", s.handleIndex) // {$} matches "/" only, anything else is a 404
 	router.HandleFunc("GET /rows", s.handleRows)
+	router.HandleFunc("GET /export", s.handleExport)
 	router.Handle("GET /static/", http.FileServer(http.FS(assets)))
 
 	return router
@@ -68,6 +69,22 @@ func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 // row as out-of-band swaps.
 func (s *server) handleRows(w http.ResponseWriter, r *http.Request) {
 	render(w, "results.html", s.results(r.URL.Query()))
+}
+
+// handleExport sends the rows that the query parameters ask for as a
+// CSV download, filtered, grouped and sorted like handleRows.
+func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
+	v := s.results(r.URL.Query())
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="fromscope.csv"`)
+
+	t := &Table{Columns: v.Columns, Rows: v.Rows}
+	if err := t.WriteCSV(w); err != nil {
+		// Headers are already sent, so all we can do is log it
+		// (usually the client closed the connection).
+		log.Printf("writing response: %v", err)
+	}
 }
 
 // results returns the view of the rows that q asks for: filtered,
