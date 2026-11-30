@@ -57,21 +57,23 @@ func (s *server) routes() http.Handler {
 // handleIndex renders the full page: every row of the table plus the
 // search box and the column filters.
 func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
-	render(w, "index.html", view{
-		Columns: s.table.Columns,
-		Rows:    s.table.Rows,
-		Matched: len(s.table.Rows),
-		Total:   len(s.table.Rows),
-		Options: s.options,
-	})
+	v := s.results(nil)
+	v.Options = s.options
+
+	render(w, "index.html", v)
 }
 
 // handleRows renders only the rows that match the query parameters,
 // grouped and sorted as they ask, plus the row counter and the header
 // row as out-of-band swaps.
 func (s *server) handleRows(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	render(w, "results.html", s.results(r.URL.Query()))
+}
 
+// results returns the view of the rows that q asks for: filtered,
+// grouped if asked, and sorted. It leaves Options empty, since only
+// the full page needs it.
+func (s *server) results(q url.Values) view {
 	f := filterFromQuery(q, s.table.Columns)
 	order := sortFromQuery(q, s.table.Columns)
 
@@ -86,14 +88,14 @@ func (s *server) handleRows(w http.ResponseWriter, r *http.Request) {
 
 	rows = rows.Sort(order)
 
-	render(w, "results.html", view{
+	return view{
 		Columns: rows.Columns,
 		Rows:    rows.Rows,
 		Matched: matched,
 		Total:   len(s.table.Rows),
 		Grouped: grouped,
 		Sort:    order,
-	})
+	}
 }
 
 // filterFromQuery builds a Filter from the query parameters: q is the
