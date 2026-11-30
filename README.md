@@ -23,10 +23,10 @@ Early development. What works today:
 - Filtering the table from the page, without reloading it (see [Filtering](#filtering)).
 - Sorting the table by any column (see [Sorting](#sorting)).
 - Grouping the rows that differ only in their branch (see [Grouping](#grouping)).
+- Exporting the rows on screen to CSV (see [Exporting](#exporting)).
 
 Planned:
 
-- Exporting the filtered rows to CSV.
 - Support for arbitrary CSV formats.
 
 ## Expected CSV format
@@ -126,6 +126,23 @@ original rows, and sorting by `rama` compares the merged lists as text.
 ```sh
 curl 'http://localhost:8080/rows?group=on&q=alpine&sort=repositorio'
 ```
+
+### Exporting
+
+The **Export CSV** button downloads the rows exactly as the page shows them:
+filtered, grouped if the switch is on, and in the current order. The file is
+named `fromscope.csv`, has the same columns as the table and starts with a
+header line. Cell values are written as they are in the source CSV, and grouped
+`rama` cells keep their branch list (for example `"develop, main"`).
+
+The download is served by `GET /export`, which takes the same query parameters
+as `GET /rows`:
+
+```sh
+curl -o fromscope.csv 'http://localhost:8080/export?group=on&q=alpine&sort=repositorio&dir=desc'
+```
+
+Without parameters it exports every row in CSV order.
 
 ## Development
 
