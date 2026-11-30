@@ -78,6 +78,21 @@ func LoadCSV(path string) (*Table, error) {
 	return ParseCSV(file)
 }
 
+// WriteCSV writes the table to w as CSV, header line first.
+func (t *Table) WriteCSV(w io.Writer) error {
+	writer := csv.NewWriter(w)
+
+	if err := writer.Write(t.Columns); err != nil {
+		return fmt.Errorf("writing header: %w", err)
+	}
+
+	if err := writer.WriteAll(t.Rows); err != nil {
+		return fmt.Errorf("writing rows: %w", err)
+	}
+
+	return nil
+}
+
 // ColumnIndex returns the index of the named column, or -1 if it doesn't exist.
 func (t *Table) ColumnIndex(name string) int {
 	return slices.Index(t.Columns, name)

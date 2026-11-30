@@ -85,6 +85,99 @@ func TestParseCSV(t *testing.T) {
 	}
 }
 
+func TestWriteCSV(t *testing.T) {
+	tests := []struct {
+		name  string
+		table *Table
+		want  string
+	}{
+		{
+			name: "plain values",
+			table: &Table{
+				Columns: []string{"repo", "branch"},
+				Rows:    [][]string{{"app", "master"}, {"web", "develop"}},
+			},
+			want: "repo,branch\napp,master\nweb,develop\n",
+		},
+		{
+			name:  "header only",
+			table: &Table{Columns: []string{"repo", "branch"}},
+			want:  "repo,branch\n",
+		},
+		{
+			name: "quotes commas, quotes and newlines",
+			table: &Table{
+				Columns: []string{"repo", "branch"},
+				Rows:    [][]string{{`say "hi"`, "develop, main\nmaster"}},
+			},
+			want: "repo,branch\n\"say \"\"hi\"\"\",\"develop, main\nmaster\"\n",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf strings.Builder
+
+			if err := tt.table.WriteCSV(&buf); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got := buf.String(); got != tt.want {
+				t.Errorf("output = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestWriteCSVRoundTrip checks that ParseCSV reads back what WriteCSV writes.
+func TestWriteCSVRoundTrip(t *testing.T) {
+	want := &Table{
+		Columns: []string{"repo", "rama", "image"},
+		Rows: [][]string{
+			{"app", "develop, main", "alpine:3.20"},
+			{"web", `quoted "tag"`, "line\nbreak"},
+			{"api", "", ""},
+		},
+	}
+
+	var buf strings.Builder
+	if err := want.WriteCSV(&buf); err != nil {
+		t.Fatalf("writing: %v", err)
+	}
+
+	got, err := ParseCSV(strings.NewReader(buf.String()))
+	if err != nil {
+		t.Fatalf("parsing: %v", err)
+	}
+
+	if !slices.Equal(got.Columns, want.Columns) {
+		t.Errorf("columns = %q, want %q", got.Columns, want.Columns)
+	}
+	if !slices.EqualFunc(got.Rows, want.Rows, slices.Equal) {
+		t.Errorf("rows = %q, want %q", got.Rows, want.Rows)
+	}
+}
+
+// errWriter is an io.Writer that always fails.
+type errWriter struct{}
+
+var errWrite = errors.New("write failed")
+
+func (errWriter) Write([]byte) (int, error) {
+	return 0, errWrite
+}
+
+func TestWriteCSVError(t *testing.T) {
+	table := &Table{
+		Columns: []string{"repo"},
+		Rows:    [][]string{{"app"}},
+	}
+
+	err := table.WriteCSV(errWriter{})
+	if !errors.Is(err, errWrite) {
+		t.Errorf("error = %v, want %v", err, errWrite)
+	}
+}
+
 func TestColumnIndex(t *testing.T) {
 	table := &Table{Columns: []string{"repo", "branch", "image"}}
 
