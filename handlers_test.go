@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -57,6 +58,7 @@ func TestHandleIndex(t *testing.T) {
 		`<input type="search" name="repo"`,      // text filter for a regular column
 		`<select name="rama"`,                   // dropdown for a dropdown column
 		`<input type="checkbox" name="group"`,   // group branches switch
+		`<span id="export"><a href="/export"`,   // export link, every row
 		"<option>develop</option>",              // dropdown values
 		"<option>development</option>",          // dropdown values
 	} {
@@ -148,6 +150,11 @@ func TestHandleRows(t *testing.T) {
 			want:    []string{"&lt;script&gt;alert(1)&lt;/script&gt;"},
 			notWant: []string{"<script>alert(1)"},
 		},
+		{
+			name:   "export link asks for the same rows",
+			target: "/rows?q=a&rama=master&repo=&by=repo",
+			want:   []string{`href="/export?dir=asc&amp;q=a&amp;rama=master&amp;sort=repo"`},
+		},
 	}
 
 	for _, tt := range tests {
@@ -166,6 +173,9 @@ func TestHandleRows(t *testing.T) {
 			}
 			if !strings.Contains(body, `id="head" hx-swap-oob="innerHTML"`) {
 				t.Error("body does not update the header row out of band")
+			}
+			if !strings.Contains(body, `id="export" hx-swap-oob="innerHTML"`) {
+				t.Error("body does not update the export link out of band")
 			}
 			for _, want := range tt.want {
 				if !strings.Contains(body, want) {
@@ -536,6 +546,66 @@ func TestSortFromQuery(t *testing.T) {
 				t.Errorf("sortFromQuery() = %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestExportURL(t *testing.T) {
+	tests := []struct {
+		name  string
+		q     url.Values
+		order Sort
+		want  string
+	}{
+		{
+			name: "nil query",
+			want: "/export",
+		},
+		{
+			name: "only empty parameters",
+			q:    url.Values{"q": {""}, "repo": {""}, "group": {""}},
+			want: "/export",
+		},
+		{
+			name: "keeps the filters and the group switch",
+			q:    url.Values{"q": {"alpine"}, "rama": {"master"}, "repo": {""}, "group": {"on"}},
+			want: "/export?group=on&q=alpine&rama=master",
+		},
+		{
+			name:  "uses the resolved order instead of by",
+			q:     url.Values{"sort": {"repo"}, "dir": {"asc"}, "by": {"repo"}},
+			order: Sort{Column: "repo", Desc: true},
+			want:  "/export?dir=desc&sort=repo",
+		},
+		{
+			name:  "ascending order",
+			q:     url.Values{"by": {"image"}},
+			order: Sort{Column: "image"},
+			want:  "/export?dir=asc&sort=image",
+		},
+		{
+			name: "zero order drops sort and dir",
+			q:    url.Values{"sort": {"nope"}, "dir": {"desc"}, "q": {"app"}},
+			want: "/export?q=app",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := exportURL(tt.q, tt.order); got != tt.want {
+				t.Errorf("exportURL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestExportURLDoesNotModifyQuery(t *testing.T) {
+	q := url.Values{"by": {"repo"}, "repo": {""}, "q": {"app"}}
+	before := maps.Clone(q)
+
+	exportURL(q, Sort{Column: "repo"})
+
+	if !maps.EqualFunc(q, before, slices.Equal) {
+		t.Errorf("query = %v, want it unchanged %v", q, before)
 	}
 }
 

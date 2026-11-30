@@ -112,6 +112,7 @@ func (s *server) results(q url.Values) view {
 		Total:   len(s.table.Rows),
 		Grouped: grouped,
 		Sort:    order,
+		Export:  exportURL(q, order),
 	}
 }
 
@@ -166,6 +167,37 @@ func sortFromQuery(q url.Values, columns []string) Sort {
 	return s
 }
 
+// exportURL returns the URL that downloads as CSV the rows that q asks
+// for. It replaces sort, dir and by with the resolved order, so the
+// export doesn't toggle it again, and drops the empty parameters.
+func exportURL(q url.Values, order Sort) string {
+	v := url.Values{}
+
+	for k, vals := range q {
+		if k == "by" || k == "sort" || k == "dir" || q.Get(k) == "" {
+			continue
+		}
+
+		v[k] = vals
+	}
+
+	if order.Column != "" {
+		dir := "asc"
+		if order.Desc {
+			dir = "desc"
+		}
+
+		v.Set("sort", order.Column)
+		v.Set("dir", dir)
+	}
+
+	if len(v) == 0 {
+		return "/export"
+	}
+
+	return "/export?" + v.Encode()
+}
+
 // view is the data passed to the templates.
 type view struct {
 	Columns []string
@@ -175,6 +207,7 @@ type view struct {
 	Grouped bool                // rows are grouped by groupColumn
 	Sort    Sort                // active sort order; the zero value means CSV order
 	Options map[string][]string // dropdown values per column; only the full page uses it
+	Export  string              // URL that downloads the rows as CSV
 }
 
 // render executes the named template with data and writes it to w.
