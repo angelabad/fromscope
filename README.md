@@ -69,6 +69,22 @@ Then open <http://localhost:8080> in your browser.
 | `-csv`  | —       | CSV file to load (required)         |
 | `-addr` | `:8080` | TCP address to listen on            |
 
+### Docker
+
+```sh
+docker build -t fromscope .
+docker run --rm -p 8080:8080 -v "$PWD/file.csv:/data/data.csv:ro" fromscope
+```
+
+The image runs as an unprivileged user and reads the CSV from
+`/data/data.csv`, so mount your file there (it must be readable by UID
+65532). Flags given after the image name replace the default ones, for
+example to read the file from another path:
+
+```sh
+docker run --rm -p 8080:8080 -v "$PWD:/data:ro" fromscope -csv /data/other.csv
+```
+
 ### Filtering
 
 The page has a global search box and a filter under each column header.
