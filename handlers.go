@@ -117,7 +117,7 @@ func (s *server) results(q url.Values) view {
 }
 
 // filterFromQuery builds a Filter from the query parameters: q is the
-// global search, and every other parameter named after a column filters it.
+// global search, and f. followed by a column name filters that column.
 func filterFromQuery(q url.Values, columns []string) Filter {
 	f := Filter{
 		Query:    strings.TrimSpace(q.Get("q")),
@@ -126,7 +126,7 @@ func filterFromQuery(q url.Values, columns []string) Filter {
 	}
 
 	for _, col := range columns {
-		v := strings.TrimSpace(q.Get(col))
+		v := strings.TrimSpace(q.Get("f." + col))
 
 		switch {
 		case v == "":

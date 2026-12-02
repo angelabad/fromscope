@@ -96,12 +96,12 @@ out of the total. A row is shown only if it matches every filter:
 - **`rama` column**: a dropdown with its distinct values, matched exactly.
 
 The filtered rows are served by `GET /rows` as an HTML fragment, which the
-page calls through htmx. It takes the same criteria as query parameters (`q`
-for the search, and one parameter per column name), so it can also be used
-directly:
+page calls through htmx. It takes the same criteria as query parameters, so
+it can also be used directly: `q` for the search, and `f.` followed by the
+column name for each column filter (for example `f.rama`):
 
 ```sh
-curl 'http://localhost:8080/rows?q=alpine&rama=master'
+curl 'http://localhost:8080/rows?q=alpine&f.rama=master'
 ```
 
 Empty parameters and unknown column names are ignored.
@@ -121,7 +121,7 @@ lowercase and `10` before `9`. Rows with equal values keep their CSV order.
 `dir` (`asc` or `desc`) for the direction. For example:
 
 ```sh
-curl 'http://localhost:8080/rows?rama=master&sort=repositorio&dir=desc'
+curl 'http://localhost:8080/rows?f.rama=master&sort=repositorio&dir=desc'
 ```
 
 An unknown column keeps the CSV order.

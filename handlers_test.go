@@ -55,8 +55,8 @@ func TestHandleIndex(t *testing.T) {
 		"&lt;script&gt;alert(1)&lt;/script&gt;", // HTML in cells is escaped
 		`hx-get="/rows"`,                        // the form asks for filtered rows
 		`name="q"`,                              // global search
-		`<input type="search" name="repo"`,      // text filter for a regular column
-		`<select name="rama"`,                   // dropdown for a dropdown column
+		`<input type="search" name="f.repo"`,    // text filter for a regular column
+		`<select name="f.rama"`,                 // dropdown for a dropdown column
 		`<input type="checkbox" name="group"`,   // group branches switch
 		`<span id="export"><a href="/export"`,   // export link, every row
 		"<option>develop</option>",              // dropdown values
@@ -117,19 +117,19 @@ func TestHandleRows(t *testing.T) {
 		},
 		{
 			name:    "dropdown column is an exact match",
-			target:  "/rows?rama=develop",
+			target:  "/rows?f.rama=develop",
 			want:    []string{">web</td>"},
 			notWant: []string{">app</td>", ">api</td>"},
 		},
 		{
 			name:    "text column is a trimmed contains match",
-			target:  "/rows?repo=+AP+",
+			target:  "/rows?f.repo=+AP+",
 			want:    []string{">app</td>", ">api</td>"},
 			notWant: []string{">web</td>"},
 		},
 		{
 			name:    "filters are combined",
-			target:  "/rows?q=a&rama=master",
+			target:  "/rows?q=a&f.rama=master",
 			want:    []string{">app</td>"},
 			notWant: []string{">web</td>", ">api</td>"},
 		},
@@ -152,8 +152,8 @@ func TestHandleRows(t *testing.T) {
 		},
 		{
 			name:   "export link asks for the same rows",
-			target: "/rows?q=a&rama=master&repo=&by=repo",
-			want:   []string{`href="/export?dir=asc&amp;q=a&amp;rama=master&amp;sort=repo"`},
+			target: "/rows?q=a&f.rama=master&f.repo=&by=repo",
+			want:   []string{`href="/export?dir=asc&amp;f.rama=master&amp;q=a&amp;sort=repo"`},
 		},
 	}
 
@@ -230,7 +230,7 @@ func TestHandleRowsSorted(t *testing.T) {
 		},
 		{
 			name:     "sorting keeps the filters",
-			target:   "/rows?rama=master&by=repo",
+			target:   "/rows?f.rama=master&by=repo",
 			wantRepo: []string{"app"},
 			wantHead: []string{`aria-sort="ascending"`},
 		},
@@ -311,7 +311,7 @@ func TestHandleRowsGrouped(t *testing.T) {
 		},
 		{
 			name:     "group is applied after the filters",
-			target:   "/rows?group=on&rama=develop",
+			target:   "/rows?group=on&f.rama=develop",
 			wantRows: []string{"app develop"},
 			want:     []string{">1</span> groups from ", ">1</span> of ", ">3</span> rows"},
 		},
@@ -380,7 +380,7 @@ func TestHandleExport(t *testing.T) {
 		},
 		{
 			name:   "filtered",
-			target: "/export?rama=master",
+			target: "/export?f.rama=master",
 			want:   "repo,rama,image\napp,master,alpine:3.20\nweb,master,nginx:1.27\n",
 		},
 		{
@@ -423,7 +423,7 @@ func TestHandleExport(t *testing.T) {
 // TestHandleExportDoesNotEscapeHTML checks that the CSV holds the raw
 // cell values: HTML escaping is only for the page.
 func TestHandleExportDoesNotEscapeHTML(t *testing.T) {
-	rec := serve(t, newTestTable(), http.MethodGet, "/export?repo=web")
+	rec := serve(t, newTestTable(), http.MethodGet, "/export?f.repo=web")
 
 	want := "repo,rama,image\nweb,develop,<script>alert(1)</script>\n"
 	if got := rec.Body.String(); got != want {
@@ -447,17 +447,22 @@ func TestFilterFromQuery(t *testing.T) {
 		{
 			name: "every kind of parameter",
 			query: url.Values{
-				"q":     {" alpine "},
-				"repo":  {"app"},
-				"rama":  {"master"},
-				"image": {"  "}, // blank values are skipped
-				"nope":  {"x"},  // not a column
+				"q":       {" alpine "},
+				"f.repo":  {"app"},
+				"f.rama":  {"master"},
+				"f.image": {"  "}, // blank values are skipped
+				"f.nope":  {"x"},  // not a column
 			},
 			want: Filter{
 				Query:    "alpine",
 				Contains: map[string]string{"repo": "app"},
 				Equals:   map[string]string{"rama": "master"},
 			},
+		},
+		{
+			name:  "column name without the prefix",
+			query: url.Values{"repo": {"app"}, "rama": {"master"}},
+			want:  Filter{},
 		},
 	}
 
@@ -475,6 +480,31 @@ func TestFilterFromQuery(t *testing.T) {
 				t.Errorf("Equals = %q, want %q", got.Equals, tt.want.Equals)
 			}
 		})
+	}
+}
+
+// TestFilterFromQueryColumnNamedLikeAParameter checks that the f. prefix
+// keeps column filters apart from the app parameters, even when a column
+// has the same name as one of them.
+func TestFilterFromQueryColumnNamedLikeAParameter(t *testing.T) {
+	columns := []string{"q", "sort", "group"}
+	query := url.Values{
+		"q":     {"alpine"},
+		"f.q":   {"app"},
+		"sort":  {"q"},
+		"group": {"on"},
+	}
+
+	got := filterFromQuery(query, columns)
+
+	if got.Query != "alpine" {
+		t.Errorf("Query = %q, want %q", got.Query, "alpine")
+	}
+	if want := map[string]string{"q": "app"}; !maps.Equal(got.Contains, want) {
+		t.Errorf("Contains = %q, want %q", got.Contains, want)
+	}
+	if len(got.Equals) != 0 {
+		t.Errorf("Equals = %q, want empty", got.Equals)
 	}
 }
 
@@ -562,13 +592,13 @@ func TestExportURL(t *testing.T) {
 		},
 		{
 			name: "only empty parameters",
-			q:    url.Values{"q": {""}, "repo": {""}, "group": {""}},
+			q:    url.Values{"q": {""}, "f.repo": {""}, "group": {""}},
 			want: "/export",
 		},
 		{
 			name: "keeps the filters and the group switch",
-			q:    url.Values{"q": {"alpine"}, "rama": {"master"}, "repo": {""}, "group": {"on"}},
-			want: "/export?group=on&q=alpine&rama=master",
+			q:    url.Values{"q": {"alpine"}, "f.rama": {"master"}, "f.repo": {""}, "group": {"on"}},
+			want: "/export?f.rama=master&group=on&q=alpine",
 		},
 		{
 			name:  "uses the resolved order instead of by",
@@ -599,7 +629,7 @@ func TestExportURL(t *testing.T) {
 }
 
 func TestExportURLDoesNotModifyQuery(t *testing.T) {
-	q := url.Values{"by": {"repo"}, "repo": {""}, "q": {"app"}}
+	q := url.Values{"by": {"repo"}, "f.repo": {""}, "q": {"app"}}
 	before := maps.Clone(q)
 
 	exportURL(q, Sort{Column: "repo"})
