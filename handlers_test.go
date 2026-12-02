@@ -54,6 +54,7 @@ func TestHandleIndex(t *testing.T) {
 		">3</span> rows",                        // row counter, unfiltered
 		"&lt;script&gt;alert(1)&lt;/script&gt;", // HTML in cells is escaped
 		`hx-get="/rows"`,                        // the form asks for filtered rows
+		`<form autocomplete="off"`,              // no field state restored on reload
 		`name="q"`,                              // global search
 		`<input type="search" name="f.repo"`,    // text filter for a regular column
 		`<select name="f.rama"`,                 // dropdown for a dropdown column

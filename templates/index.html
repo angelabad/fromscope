@@ -9,7 +9,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased">
   <main class="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6 lg:px-8">
-    <form hx-get="/rows" hx-target="#rows" hx-trigger="input delay:300ms, submit" hx-sync="this:replace">
+    <form autocomplete="off" hx-get="/rows" hx-target="#rows" hx-trigger="input delay:300ms, submit" hx-sync="this:replace">
       <!-- Default button for Enter: without it, the browser would submit
            with the first sort button and change the order. -->
       <button type="submit" hidden></button>
@@ -26,7 +26,7 @@
             <input type="checkbox" name="group" class="size-4 cursor-pointer accent-sky-600">
             Group branches
           </label>
-          <input type="search" name="q" placeholder="Search all columns" aria-label="Search all columns" autocomplete="off"
+          <input type="search" name="q" placeholder="Search all columns" aria-label="Search all columns"
                  class="w-72 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
           <span id="export">{{template "export.html" .}}</span>
         </div>
@@ -47,7 +47,7 @@
                   {{range $values}}<option>{{.}}</option>{{end}}
                 </select>
                 {{- else}}
-                <input type="search" name="f.{{.}}" placeholder="Filter…" aria-label="Filter {{.}}" autocomplete="off"
+                <input type="search" name="f.{{.}}" placeholder="Filter…" aria-label="Filter {{.}}"
                        class="w-full min-w-28 rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20">
                 {{- end}}
               </td>
